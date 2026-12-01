@@ -1,6 +1,6 @@
-/** Ventas comerciales de Flora. No consulta recetas ni registra stock. */
 function FLORA_ventasValidarAcceso_() { FLORA_productosPrivadosLibro_(); }
 
+/** Ventas comerciales de Flora. No consulta recetas ni registra stock. */
 var FLORA_VENTAS_HEADERS = ['VENTA_ID','FECHA','CANAL','PRODUCTO_ID','CANTIDAD','IMPORTE','REQUEST_ID','OBSERVACIONES','PRECIO_UNITARIO','MEDIO_PAGO','CLIENTE_NOMBRE','DESCUENTO_TIPO','DESCUENTO_IMPORTE','CUENTA'];
 var FLORA_PRODUCTOS_COMERCIALES_HEADERS = ['PRODUCTO_ID','NOMBRE','TIPO','VARIANTE','UNIDAD_VENTA','ACTIVO','OBSERVACIONES','PRECIO','VENTA_ACTIVA'];
 var FLORA_VENTAS_CANALES = ['Directa','WhatsApp','Revendedor','Otro'];
@@ -13,14 +13,10 @@ function FLORA_ventasHoja_() {
   FLORA_ventasValidarEncabezados_(h, FLORA_VENTAS_HEADERS, 'VENTAS');
   return h;
 }
-
 function FLORA_ventasValidarEncabezados_(hoja, esperados, nombre) {
   var actual = hoja.getRange(1,1,1,esperados.length).getValues()[0];
-  for (var i=0; i<esperados.length; i++) {
-    if (String(actual[i] || '') !== esperados[i]) throw new Error('Encabezados incompatibles en ' + nombre + ' (columna ' + (i+1) + ')');
-  }
+  for (var i=0; i<esperados.length; i++) if (String(actual[i] || '') !== esperados[i]) throw new Error('Encabezados incompatibles en ' + nombre + ' (columna ' + (i+1) + ')');
 }
-
 function FLORA_ventasPrecio_(valor) {
   if (typeof valor === 'number') return valor;
   var s = String(valor == null ? '' : valor).trim().replace(/[$\s]/g,'');
@@ -28,136 +24,59 @@ function FLORA_ventasPrecio_(valor) {
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,'');
   return Number(s);
 }
-
-/** Catálogo comercial separado del ACTIVO usado por producción y recetas. */
+/** Catálogo comercial independiente del estado de recetas. */
 function FLORA_ventasProductos_() {
   var h = FLORA_productosPrivadosLibro_().getSheetByName('PRODUCTOS');
   if (!h) throw new Error('Falta la hoja PRODUCTOS');
   FLORA_ventasValidarEncabezados_(h, FLORA_PRODUCTOS_COMERCIALES_HEADERS, 'PRODUCTOS');
-  var n = h.getLastRow();
-  if (n < 2) return [];
-  return h.getRange(2,1,n-1,FLORA_PRODUCTOS_COMERCIALES_HEADERS.length).getValues()
-    .filter(function(r) { return r[0] && String(r[8] || '').trim().toUpperCase() === 'SI'; })
-    .map(function(r) { return { id:String(r[0]), nombre:String(r[1]), unidad:String(r[4] || 'unidad'), precio:FLORA_ventasPrecio_(r[7]) }; })
-    .filter(function(p) { return Number.isFinite(p.precio) && p.precio > 0 && p.precio <= 999999999; });
+  var n = h.getLastRow(); if (n < 2) return [];
+  return h.getRange(2,1,n-1,9).getValues().filter(function(r) { return r[0] && String(r[8] || '').trim().toUpperCase() === 'SI'; })
+    .map(function(r) { return {id:String(r[0]),nombre:String(r[1]),unidad:String(r[4]||'unidad'),precio:FLORA_ventasPrecio_(r[7])}; })
+    .filter(function(p) { return Number.isFinite(p.precio) && p.precio>0 && p.precio<=999999999; });
 }
-
+function FLORA_ventasFechaDisplay_(v) { return Object.prototype.toString.call(v)==='[object Date]' ? Utilities.formatDate(v,'America/Argentina/Buenos_Aires','yyyy-MM-dd') : String(v||''); }
+function FLORA_ventasMoneda_(n) { return Math.round((Number(n)+Number.EPSILON)*100)/100; }
 function FLORA_ventasListar() {
   var h=FLORA_ventasHoja_(), n=h.getLastRow(), productos=FLORA_ventasProductos_(), nombres={};
   var ph=FLORA_productosPrivadosLibro_().getSheetByName('PRODUCTOS'), pn=ph.getLastRow();
-  if(pn>1)ph.getRange(2,1,pn-1,2).getValues().forEach(function(r){if(r[0])nombres[String(r[0])]=String(r[1]||r[0]);});
-  if (n < 2) return {productos:productos, ventas:[]};
-  var filas=h.getRange(2,1,n-1,FLORA_VENTAS_HEADERS.length).getValues().filter(function(r) { return r[0]; });
-  var grupos={}, orden=[];
-  filas.forEach(function(r) {
-    var llave=String(r[6] || r[0]);
-    if (!grupos[llave]) {
-      grupos[llave]={id:String(r[0]),fecha:FLORA_ventasFechaDisplay_(r[1]),canal:String(r[2]||''),medioPago:String(r[9]||''),cuenta:String(r[13]||''),cliente:String(r[10]||''),items:[],subtotal:0,descuento:0,total:0,descuentoTipo:String(r[11]||'NINGUNO'),requestId:String(r[6]||'')};
-      orden.push(llave);
-    }
-    var g=grupos[llave], cantidad=Number(r[4]||0), precio=Number(r[8]||0), importe=Number(r[5]||0), desc=Number(r[12]||0);
-    g.items.push({producto:nombres[String(r[3])]||String(r[3]),productoId:String(r[3]),cantidad:cantidad,precio:precio,importe:importe});
-    g.subtotal+=precio*cantidad; g.descuento+=desc; g.total+=importe;
-  });
-  return {productos:productos,ventas:orden.map(function(k) { var g=grupos[k]; g.subtotal=FLORA_ventasMoneda_(g.subtotal);g.descuento=FLORA_ventasMoneda_(g.descuento);g.total=FLORA_ventasMoneda_(g.total);return g; }).reverse().slice(0,20)};
+  if(pn>1) ph.getRange(2,1,pn-1,2).getValues().forEach(function(r){if(r[0])nombres[String(r[0])]=String(r[1]||r[0]);});
+  if(n<2)return {productos:productos,ventas:[]};
+  var filas=h.getRange(2,1,n-1,14).getValues().filter(function(r){return r[0];}), grupos={}, orden=[];
+  filas.forEach(function(r){var k=String(r[6]||r[0]);if(!grupos[k]){grupos[k]={id:String(r[0]),fecha:FLORA_ventasFechaDisplay_(r[1]),canal:String(r[2]||''),medioPago:String(r[9]||''),cuenta:String(r[13]||''),cliente:String(r[10]||''),items:[],subtotal:0,descuento:0,total:0,descuentoTipo:String(r[11]||'NINGUNO'),requestId:String(r[6]||'')};orden.push(k);}var g=grupos[k],q=Number(r[4]||0),p=Number(r[8]||0);g.items.push({producto:nombres[String(r[3])]||String(r[3]),productoId:String(r[3]),cantidad:q,precio:p,importe:Number(r[5]||0)});g.subtotal+=p*q;g.descuento+=Number(r[12]||0);g.total+=Number(r[5]||0);});
+  return {productos:productos,ventas:orden.map(function(k){var g=grupos[k];g.subtotal=FLORA_ventasMoneda_(g.subtotal);g.descuento=FLORA_ventasMoneda_(g.descuento);g.total=FLORA_ventasMoneda_(g.total);return g;}).reverse().slice(0,20)};
 }
-
-function FLORA_ventasFechaDisplay_(valor) {
-  return Object.prototype.toString.call(valor)==='[object Date]' ? Utilities.formatDate(valor,'America/Argentina/Buenos_Aires','yyyy-MM-dd') : String(valor||'');
-}
-
-function FLORA_ventasMoneda_(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
-
 function FLORA_ventasPreparar_(m, productos) {
-  if (!m || !Array.isArray(m.items) || m.items.length < 1 || m.items.length > 30) throw new Error('Agregá entre 1 y 30 artículos');
-  var canal=String(m.canal||''), medio=String(m.medioPago||''), cuenta=String(m.cuenta||''), cliente=String(m.cliente||'').trim();
-  if (FLORA_VENTAS_CANALES.indexOf(canal)<0) throw new Error('Elegí un canal válido');
-  if (FLORA_VENTAS_MEDIOS.indexOf(medio)<0) throw new Error('Elegí un medio de pago válido');
-  if (FLORA_VENTAS_CUENTAS.indexOf(cuenta)<0) throw new Error('Elegí la cuenta donde se recibió el pago');
-  if (cliente.length>120) throw new Error('El nombre del cliente es demasiado largo');
-  var requestId=String(m.requestId||'');
-  if (!/^[A-Za-z0-9_-]{12,100}$/.test(requestId)) throw new Error('Identificador de venta inválido');
-  var catalogo={}; productos.forEach(function(p){catalogo[p.id]=p;});
-  var cantidades={}, secuencia=[];
-  m.items.forEach(function(item) {
-    var id=String(item && item.productoId || ''), cantidad=Number(item && item.cantidad);
-    if (!id || !Number.isInteger(cantidad) || cantidad<1 || cantidad>10000) throw new Error('Cada artículo requiere una cantidad entera mayor que cero');
-    if (!catalogo[id]) throw new Error('El artículo no está habilitado para la venta o no tiene precio cargado');
-    if (!Object.prototype.hasOwnProperty.call(cantidades,id)) { cantidades[id]=0; secuencia.push(id); }
-    cantidades[id]+=cantidad;
-    if (cantidades[id]>10000) throw new Error('La cantidad total por artículo no puede superar 10.000');
-  });
-  var tipo=String(m.descuentoTipo||'NINGUNO'), valor=Number(m.descuentoValor||0);
-  if (!Number.isFinite(valor) || valor<0) throw new Error('Descuento inválido');
-  if (['NINGUNO','PESOS','PORCENTAJE'].indexOf(tipo)<0) throw new Error('Tipo de descuento inválido');
-  if (tipo==='NINGUNO' && valor!==0) throw new Error('El descuento debe ser cero si está desactivado');
-  if (tipo==='PORCENTAJE' && valor>100) throw new Error('El descuento porcentual no puede superar el 100%');
-  if (valor>999999999 || Math.round(valor*100)!==valor*100) throw new Error('El descuento debe expresarse con hasta dos decimales');
-  var lineas=secuencia.map(function(id){var p=catalogo[id], qty=cantidades[id], unit=Math.round(p.precio*100);if(!Number.isSafeInteger(unit)||unit<1)throw new Error('Precio inválido para '+p.nombre);return {id:id,nombre:p.nombre,cantidad:qty,precioCents:unit,brutoCents:unit*qty};});
-  var subtotal=lineas.reduce(function(a,l){return a+l.brutoCents;},0);
-  if (!Number.isSafeInteger(subtotal) || subtotal>99999999900) throw new Error('El total de la venta supera el límite permitido');
-  var descuento=tipo==='NINGUNO'?0:(tipo==='PORCENTAJE'?Math.round(subtotal*valor/100):Math.round(valor*100));
-  if (descuento>subtotal) throw new Error('El descuento no puede superar el subtotal');
-  var repartido=0;
-  lineas.forEach(function(l){var exacto=subtotal?descuento*l.brutoCents/subtotal:0;l.descuentoCents=Math.floor(exacto);l.resto=exacto-l.descuentoCents;repartido+=l.descuentoCents;});
-  var centavos=descuento-repartido, prioridad=lineas.slice().sort(function(a,b){return b.resto-a.resto||a.id.localeCompare(b.id);});
-  for (var i=0;i<centavos;i++) prioridad[i%prioridad.length].descuentoCents++;
-  lineas.forEach(function(l){l.importeCents=l.brutoCents-l.descuentoCents;delete l.resto;});
+  if(!m||!Array.isArray(m.items)||m.items.length<1||m.items.length>30)throw new Error('Agregá entre 1 y 30 artículos');
+  var canal=String(m.canal||''),medio=String(m.medioPago||''),cuenta=String(m.cuenta||''),cliente=String(m.cliente||'').trim();
+  if(FLORA_VENTAS_CANALES.indexOf(canal)<0)throw new Error('Elegí un canal válido');if(FLORA_VENTAS_MEDIOS.indexOf(medio)<0)throw new Error('Elegí un medio de pago válido');if(FLORA_VENTAS_CUENTAS.indexOf(cuenta)<0)throw new Error('Elegí la cuenta donde se recibió el pago');if(cliente.length>120)throw new Error('El nombre del cliente es demasiado largo');
+  var requestId=String(m.requestId||'');if(!/^[A-Za-z0-9_-]{12,100}$/.test(requestId))throw new Error('Identificador de venta inválido');
+  var catalogo={};productos.forEach(function(p){catalogo[p.id]=p;});var cantidades={},secuencia=[];
+  m.items.forEach(function(item){var id=String(item&&item.productoId||''),q=Number(item&&item.cantidad);if(!id||!Number.isInteger(q)||q<1||q>10000)throw new Error('Cada artículo requiere una cantidad entera mayor que cero');if(!catalogo[id])throw new Error('El artículo no está habilitado para la venta o no tiene precio cargado');if(!Object.prototype.hasOwnProperty.call(cantidades,id)){cantidades[id]=0;secuencia.push(id);}cantidades[id]+=q;if(cantidades[id]>10000)throw new Error('La cantidad total por artículo no puede superar 10.000');});
+  var tipo=String(m.descuentoTipo||'NINGUNO'),valor=Number(m.descuentoValor||0);if(!Number.isFinite(valor)||valor<0)throw new Error('Descuento inválido');if(['NINGUNO','PESOS','PORCENTAJE'].indexOf(tipo)<0)throw new Error('Tipo de descuento inválido');if(tipo==='NINGUNO'&&valor!==0)throw new Error('El descuento debe ser cero si está desactivado');if(tipo==='PORCENTAJE'&&valor>100)throw new Error('El descuento porcentual no puede superar el 100%');if(valor>999999999||Math.round(valor*100)!==valor*100)throw new Error('El descuento debe expresarse con hasta dos decimales');
+  var lineas=secuencia.map(function(id){var p=catalogo[id],q=cantidades[id],unit=Math.round(p.precio*100);if(!Number.isSafeInteger(unit)||unit<1)throw new Error('Precio inválido para '+p.nombre);return{id:id,nombre:p.nombre,cantidad:q,precioCents:unit,brutoCents:unit*q};});
+  var subtotal=lineas.reduce(function(a,l){return a+l.brutoCents;},0);if(!Number.isSafeInteger(subtotal)||subtotal>99999999900)throw new Error('El total de la venta supera el límite permitido');
+  var descuento=tipo==='NINGUNO'?0:(tipo==='PORCENTAJE'?Math.round(subtotal*valor/100):Math.round(valor*100));if(descuento>subtotal)throw new Error('El descuento no puede superar el subtotal');
+  var repartido=0;lineas.forEach(function(l){var x=subtotal?descuento*l.brutoCents/subtotal:0;l.descuentoCents=Math.floor(x);l.resto=x-l.descuentoCents;repartido+=l.descuentoCents;});var centavos=descuento-repartido,prioridad=lineas.slice().sort(function(a,b){return b.resto-a.resto||a.id.localeCompare(b.id);});for(var i=0;i<centavos;i++)prioridad[i%prioridad.length].descuentoCents++;lineas.forEach(function(l){l.importeCents=l.brutoCents-l.descuentoCents;delete l.resto;});
   return {requestId:requestId,canal:canal,medioPago:medio,cuenta:cuenta,cliente:cliente,descuentoTipo:tipo,descuentoValor:valor,subtotalCents:subtotal,descuentoCents:descuento,totalCents:subtotal-descuento,lineas:lineas};
 }
-
-function FLORA_ventasFilaEsperada_(id, fecha, venta, linea) {
-  return [id,fecha,venta.canal,linea.id,linea.cantidad,linea.importeCents/100,venta.requestId,'Venta desde Flora OS',linea.precioCents/100,venta.medioPago,venta.cliente,venta.descuentoTipo,linea.descuentoCents/100,venta.cuenta];
+function FLORA_ventasFilaEsperada_(id,fecha,venta,linea){return[id,fecha,venta.canal,linea.id,linea.cantidad,linea.importeCents/100,venta.requestId,'Venta desde Flora OS',linea.precioCents/100,venta.medioPago,venta.cliente,venta.descuentoTipo,linea.descuentoCents/100,venta.cuenta];}
+function FLORA_ventasVerificarReintento_(filas,venta,fecha){
+  if(filas.length!==venta.lineas.length)throw new Error('El reintento no coincide con la venta guardada o el detalle quedó incompleto. Solicitud: '+venta.requestId);var mapa={};filas.forEach(function(r){var id=String(r[3]);if(mapa[id])throw new Error('La venta contiene líneas duplicadas');mapa[id]=r;});if(Object.keys(mapa).length!==venta.lineas.length)throw new Error('El identificador ya fue usado por otra venta');var ids={};venta.lineas.forEach(function(l){ids[l.id]=true;});if(Object.keys(mapa).some(function(id){return!ids[id];}))throw new Error('El identificador ya fue usado por otra venta');
+  var ventaId=String(filas[0][0]);if(filas.some(function(r){return String(r[0])!==ventaId||FLORA_ventasFechaDisplay_(r[1])!==fecha;}))throw new Error('La venta existente tiene datos inconsistentes');
+  venta.lineas.forEach(function(l){var r=mapa[l.id];if(Number(r[4])!==l.cantidad||String(r[2])!==venta.canal||String(r[9])!==venta.medioPago||String(r[10]||'')!==venta.cliente||String(r[11]||'NINGUNO')!==venta.descuentoTipo||String(r[13]||'')!==venta.cuenta)throw new Error('El identificador ya fue usado con otros datos');l.precioCents=Math.round(Number(r[8])*100);});
+  var subtotal=venta.lineas.reduce(function(a,l){return a+l.precioCents*l.cantidad;},0),desc=venta.descuentoTipo==='NINGUNO'?0:(venta.descuentoTipo==='PORCENTAJE'?Math.round(subtotal*venta.descuentoValor/100):Math.round(venta.descuentoValor*100));if(desc>subtotal)throw new Error('El descuento guardado no coincide con la venta existente');var repartido=0;venta.lineas.forEach(function(l){var x=subtotal?desc*l.precioCents*l.cantidad/subtotal:0;l.descuentoCents=Math.floor(x);l.resto=x-l.descuentoCents;repartido+=l.descuentoCents;});var cents=desc-repartido,prioridad=venta.lineas.slice().sort(function(a,b){return b.resto-a.resto||a.id.localeCompare(b.id);});for(var i=0;i<cents;i++)prioridad[i%prioridad.length].descuentoCents++;venta.lineas.forEach(function(l){l.importeCents=l.precioCents*l.cantidad-l.descuentoCents;delete l.resto;var r=mapa[l.id];if(Math.round(Number(r[5])*100)!==l.importeCents||Math.round(Number(r[12])*100)!==l.descuentoCents)throw new Error('El identificador ya fue usado con otros datos');});venta.subtotalCents=subtotal;venta.descuentoCents=desc;venta.totalCents=subtotal-desc;return ventaId;
 }
-
-function FLORA_ventasVerificarReintento_(filas, venta, fecha) {
-  if (filas.length!==venta.lineas.length) throw new Error('El reintento no coincide con la venta guardada o el detalle quedó incompleto. Solicitud: '+venta.requestId);
-  var porProducto={};
-  filas.forEach(function(r){var id=String(r[3]);if(porProducto[id])throw new Error('La venta contiene líneas duplicadas');porProducto[id]=r;});
-  if (Object.keys(porProducto).length!==venta.lineas.length) throw new Error('El identificador ya fue usado por otra venta');
-  var ids={}; venta.lineas.forEach(function(l){ids[l.id]=true;});
-  if (Object.keys(porProducto).some(function(id){return !ids[id];})) throw new Error('El identificador ya fue usado por otra venta');
-  var ventaId=String(filas[0][0]);
-  if (filas.some(function(r){return String(r[0])!==ventaId || FLORA_ventasFechaDisplay_(r[1])!==fecha;})) throw new Error('La venta existente tiene datos inconsistentes');
-  venta.lineas.forEach(function(l){
-    var r=porProducto[l.id];
-    if (Number(r[4])!==l.cantidad || String(r[2])!==venta.canal || String(r[9])!==venta.medioPago || String(r[10]||'')!==venta.cliente || String(r[11]||'NINGUNO')!==venta.descuentoTipo || String(r[13]||'')!==venta.cuenta) throw new Error('El identificador ya fue usado con otros datos');
-    l.precioCents=Math.round(Number(r[8])*100);
-  });
-  var subtotal=venta.lineas.reduce(function(a,l){return a+l.precioCents*l.cantidad;},0);
-  var desc=venta.descuentoTipo==='NINGUNO'?0:(venta.descuentoTipo==='PORCENTAJE'?Math.round(subtotal*venta.descuentoValor/100):Math.round(venta.descuentoValor*100));
-  if (desc>subtotal) throw new Error('El descuento guardado no coincide con la venta existente');
-  var repartido=0; venta.lineas.forEach(function(l){var x=subtotal?desc*l.precioCents*l.cantidad/subtotal:0;l.descuentoCents=Math.floor(x);l.resto=x-l.descuentoCents;repartido+=l.descuentoCents;});
-  var centavos=desc-repartido, prioridad=venta.lineas.slice().sort(function(a,b){return b.resto-a.resto||a.id.localeCompare(b.id);});
-  for(var i=0;i<centavos;i++)prioridad[i%prioridad.length].descuentoCents++;
-  venta.lineas.forEach(function(l){l.importeCents=l.precioCents*l.cantidad-l.descuentoCents;delete l.resto;var r=porProducto[l.id];if(Math.round(Number(r[5])*100)!==l.importeCents||Math.round(Number(r[12])*100)!==l.descuentoCents)throw new Error('El identificador ya fue usado con otros datos');});
-  venta.subtotalCents=subtotal;venta.descuentoCents=desc;venta.totalCents=subtotal-desc;
-  return ventaId;
+function FLORA_ventasRegistrar(m){
+  if(!m||!/^[A-Za-z0-9_-]{12,100}$/.test(String(m.requestId||'')))throw new Error('Identificador de venta inválido');var lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error('Sistema ocupado. Reintentá con el mismo identificador.');
+  try{var h=FLORA_ventasHoja_(),n=h.getLastRow(),todas=n>1?h.getRange(2,1,n-1,14).getValues():[],requestId=String(m.requestId),existentes=todas.filter(function(r){return String(r[6]||'')===requestId;}),productos=existentes.length?existentes.map(function(r){return{id:String(r[3]),nombre:String(r[3]),unidad:'unidad',precio:Number(r[8])};}):FLORA_ventasProductos_(),venta=FLORA_ventasPreparar_(m,productos),fecha=existentes.length?FLORA_ventasFechaDisplay_(existentes[0][1]):Utilities.formatDate(new Date(),'America/Argentina/Buenos_Aires','yyyy-MM-dd'),ventaId;
+    if(existentes.length)ventaId=FLORA_ventasVerificarReintento_(existentes,venta,fecha);else{ventaId='FLV-'+Utilities.getUuid();var nuevas=venta.lineas.map(function(l){return FLORA_ventasFilaEsperada_(ventaId,fecha,venta,l);});h.getRange(h.getLastRow()+1,1,nuevas.length,14).setValues(nuevas);SpreadsheetApp.flush();var guardadas=h.getRange(h.getLastRow()-nuevas.length+1,1,nuevas.length,14).getValues();if(guardadas.length!==nuevas.length||guardadas.some(function(r,i){return String(r[6])!==requestId||String(r[0])!==ventaId||Math.round(Number(r[5])*100)!==venta.lineas[i].importeCents;}))throw new Error('No se pudo verificar el detalle de la venta. Reintentá con el mismo identificador.');}
+    var fin=FLORA_finRegistrarVenta_({fecha:fecha,ventaId:ventaId,requestId:requestId,importe:venta.totalCents/100,cuenta:venta.cuenta,medioPago:venta.medioPago,descuentoTipo:venta.descuentoTipo,descuento:venta.descuentoCents/100,cantidadArticulos:venta.lineas.length});return{registrada:true,duplicada:existentes.length>0,id:ventaId,requestId:requestId,subtotal:venta.subtotalCents/100,descuento:venta.descuentoCents/100,importe:venta.totalCents/100,lineas:venta.lineas.length,finanzas:fin};
+  }finally{lock.releaseLock();}
 }
-
-/** Guarda el detalle y el ingreso con el mismo REQUEST_ID; reintentar recupera, no duplica. */
-function FLORA_ventasRegistrar(m) {
-  if (!m || !/^[A-Za-z0-9_-]{12,100}$/.test(String(m.requestId||''))) throw new Error('Identificador de venta inválido');
-  var lock=LockService.getScriptLock();
-  if (!lock.tryLock(30000)) throw new Error('Sistema ocupado. Reintentá con el mismo identificador.');
-  try {
-    var h=FLORA_ventasHoja_(), n=h.getLastRow(), todas=n>1?h.getRange(2,1,n-1,FLORA_VENTAS_HEADERS.length).getValues():[];
-    var requestId=String(m.requestId), existentes=todas.filter(function(r){return String(r[6]||'')===requestId;});
-    var productos=existentes.length?existentes.map(function(r){return {id:String(r[3]),nombre:String(r[3]),unidad:'unidad',precio:Number(r[8])};}):FLORA_ventasProductos_();
-    var venta=FLORA_ventasPreparar_(m,productos);
-    var fecha=existentes.length?FLORA_ventasFechaDisplay_(existentes[0][1]):Utilities.formatDate(new Date(),'America/Argentina/Buenos_Aires','yyyy-MM-dd');
-    var ventaId;
-    if (existentes.length) {
-      ventaId=FLORA_ventasVerificarReintento_(existentes,venta,fecha);
-    } else {
-      ventaId='FLV-'+Utilities.getUuid();
-      var nuevas=venta.lineas.map(function(l){return FLORA_ventasFilaEsperada_(ventaId,fecha,venta,l);});
-      h.getRange(h.getLastRow()+1,1,nuevas.length,FLORA_VENTAS_HEADERS.length).setValues(nuevas);
-      SpreadsheetApp.flush();
-      var guardadas=h.getRange(h.getLastRow()-nuevas.length+1,1,nuevas.length,FLORA_VENTAS_HEADERS.length).getValues();
-      if (guardadas.length!==nuevas.length || guardadas.some(function(r,i){return String(r[6])!==venta.requestId||String(r[0])!==ventaId||Math.round(Number(r[5])*100)!==venta.lineas[i].importeCents;})) throw new Error('No se pudo verificar el detalle de la venta. Reintentá con el mismo identificador.');
-    }
-    var fin=FLORA_finRegistrarVenta_({fecha:fecha,ventaId:ventaId,requestId:venta.requestId,importe:venta.totalCents/100,cuenta:venta.cuenta,medioPago:venta.medioPago,descuentoTipo:venta.descuentoTipo,descuento:venta.descuentoCents/100,cantidadArticulos:venta.lineas.length});
-    return {registrada:true,duplicada:existentes.length>0,id:ventaId,requestId:venta.requestId,subtotal:venta.subtotalCents/100,descuento:venta.descuentoCents/100,importe:venta.totalCents/100,lineas:venta.lineas.length,finanzas:fin};
-  } finally { lock.releaseLock(); }
+/** Inserta el ingreso único de una venta; la función llamadora ya posee el bloqueo. */
+function FLORA_finRegistrarVenta_(venta){
+  var fecha=FLORA_finFecha_(venta.fecha),importe=Number(venta.importe),requestId=String(venta.requestId||''),ventaId=String(venta.ventaId||'');if(!/^[A-Za-z0-9_-]{12,100}$/.test(requestId))throw new Error('Identificador financiero inválido');if(!/^FLV-[a-f0-9-]{36}$/.test(ventaId))throw new Error('Referencia de venta inválida');if(!Number.isFinite(importe)||importe<0||Math.round(importe*100)!==importe*100)throw new Error('Importe de venta inválido');if(importe===0)return{registrado:false,sinCobro:true,duplicado:false};
+  var detalle=FLORA_finTexto_('Venta Flora '+ventaId+' · '+Number(venta.cantidadArticulos)+' artículos','Detalle',120),cuenta=FLORA_finTexto_(String(venta.cuenta||''),'Cuenta',60),medio=FLORA_finTexto_(String(venta.medioPago||''),'Medio de pago',40),hoja=FLORA_finHoja_(),n=hoja.getLastRow(),rows=n>1?hoja.getRange(2,1,n-1,16).getValues():[],existentes=rows.filter(function(r){return String(r[11])===requestId;});
+  if(existentes.length>1)throw new Error('Hay más de un movimiento financiero con este identificador; no se agregó otro');if(existentes.length){var r=existentes[0];if(String(r[2])!=='INGRESO'||String(r[9])!=='VENTA_FLORA'||String(r[10])!==ventaId||FLORA_finFechaDisplay_(r[1])!==fecha||Number(r[5])!==importe||String(r[6])!==cuenta||String(r[7])!==medio)throw new Error('El identificador financiero ya corresponde a otro movimiento');return{registrado:true,duplicado:true,id:String(r[0])};}
+  var now=new Date(),marca=Utilities.formatDate(now,'America/Argentina/Buenos_Aires',"yyyy-MM-dd'T'HH:mm:ss"),id='FLF-'+Utilities.getUuid(),correo=Session.getActiveUser().getEmail(),obs=venta.descuento>0?('Descuento '+venta.descuentoTipo+': $'+Number(venta.descuento).toFixed(2)):'';hoja.appendRow([id,fecha,'INGRESO','Otro ingreso',detalle,importe,cuenta,medio,'CONFIRMADO','VENTA_FLORA',ventaId,requestId,marca,correo,obs,fecha.slice(0,7)]);SpreadsheetApp.flush();var ultimo=hoja.getRange(hoja.getLastRow(),1,1,16).getValues()[0];if(String(ultimo[0])!==id||String(ultimo[9])!=='VENTA_FLORA'||String(ultimo[10])!==ventaId||String(ultimo[11])!==requestId)throw new Error('No se pudo verificar el ingreso de la venta');return{registrado:true,duplicado:false,id:id};
 }
