@@ -4,6 +4,7 @@
     {id:'tarot',icono:'✧',nombre:'Sesión de tarot',detalle:'Un espacio para explorar tus preguntas'},
     {id:'astral',icono:'☼',nombre:'Carta astral',detalle:'Una mirada a tu mapa de nacimiento'},
     {id:'solar',icono:'☀',nombre:'Revolución solar',detalle:'Un recorrido simbólico por tu nuevo ciclo'},
+    {id:'floral',icono:'✿',nombre:'Terapia floral',detalle:'Un espacio de acompañamiento con esencias florales'},
     {id:'taller',icono:'❀',nombre:'Cursos y talleres',detalle:'Encuentros de cosmética y preparados botánicos'}
   ];
   const horas=['10:00','11:30','15:00','16:30','18:00','19:00'];
