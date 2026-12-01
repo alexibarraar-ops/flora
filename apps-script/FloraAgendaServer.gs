@@ -24,8 +24,8 @@ function FLORA_agendaGuardar(m){
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Error('Ingresá una hora válida');
   if(!cliente || cliente.length>120) throw new Error('Ingresá el nombre del cliente');
   if(!servicio || servicio.length>120) throw new Error('Ingresá el servicio');
-  var senia=Number(String(m.senia||'0').replace(',','.'));
-  if(!Number.isFinite(senia) || senia<0) throw new Error('La seña debe ser cero o un importe válido');
+  var senia=0;
+
   var notas=String(m.notas||'').trim(); if(notas.length>500) throw new Error('Las notas no pueden superar 500 caracteres');
   var estado='PENDIENTE';
   var requestId=String(m.requestId||''); if(!requestId || requestId.length>100) throw new Error('Solicitud inválida');
