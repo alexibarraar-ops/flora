@@ -5,12 +5,12 @@ El repositorio de GitHub es público: contiene código y pruebas ficticias, **nu
 
 | Hoja | Columnas propuestas | Uso |
 | --- | --- | --- |
-| `PRODUCTOS` | `PRODUCTO_ID`, `NOMBRE`, `TIPO`, `VARIANTE`, `ACTIVO`, `DIAS_REPOSICION` (opcional) | Elaborados, comprados y consignación. Intervalo de reposición validado por Lucy. |
+| `PRODUCTOS` | `PRODUCTO_ID`, `NOMBRE`, `TIPO`, `VARIANTE`, `UNIDAD_VENTA`, `ACTIVO`, `OBSERVACIONES`, `PRECIO`, `VENTA_ACTIVA` | Mantiene las columnas existentes. `ACTIVO` sigue gobernando producción y recetas; `VENTA_ACTIVA` y `PRECIO` habilitan por separado el catálogo comercial. |
 | `INSUMOS` | `INSUMO_ID`, `NOMBRE`, `UNIDAD`, `STOCK_MINIMO`, `PROVEEDOR_ID` | Materias primas, envases y etiquetas. |
 | `RECETAS` | `PRODUCTO_ID`, `RENDIMIENTO`, `INSUMO_ID`, `CANTIDAD`, `UNIDAD` | Fórmulas escalables. |
 | `LOTES` | `LOTE_ID`, `PRODUCTO_ID`, `FECHA_ELABORACION`, `VENCIMIENTO`, `CANTIDAD_ORIGINAL` | Trazabilidad y caducidad. |
 | `MOVIMIENTOS_STOCK` | `REQUEST_ID`, `SECUENCIA`, `FECHA`, `TIPO`, `ITEM_ID`, `CANTIDAD`, `LOTE_ID`, `VENCIMIENTO` | Libro inmutable para calcular existencias. |
-| `VENTAS` | `VENTA_ID`, `FECHA`, `CANAL`, `PRODUCTO_ID`, `CANTIDAD`, `IMPORTE`, `REQUEST_ID` | Detalle por producto y canal. |
+| `VENTAS` | `VENTA_ID`, `FECHA`, `CANAL`, `PRODUCTO_ID`, `CANTIDAD`, `IMPORTE`, `REQUEST_ID`, `OBSERVACIONES`, `PRECIO_UNITARIO`, `MEDIO_PAGO`, `CLIENTE_NOMBRE`, `DESCUENTO_TIPO`, `DESCUENTO_IMPORTE`, `CUENTA` | Una fila por artículo de una venta; las líneas comparten `VENTA_ID` y `REQUEST_ID`. `IMPORTE` es el neto de esa línea y el descuento se distribuye en centavos para que las líneas sumen el cobro real. |
 | `COMPRAS` | `COMPRA_ID`, `FECHA`, `PROVEEDOR_ID`, `INSUMO_ID`, `CANTIDAD`, `COSTO`, `REQUEST_ID` | Reposición y costos. |
 | `OPERACIONES_IA` | `REQUEST_ID`, `FECHA`, `TIPO`, `DATOS_JSON`, `ESTADO`, `RESULTADO_JSON` | Pedidos de secretaria virtual, pendientes de confirmación. |
 | `CLIENTES` | `CLIENTE_ID`, `NOMBRE`, `WHATSAPP`, `EMAIL`, `FECHA_ALTA`, `CONSENTIMIENTO_CONTACTO`, `FECHA_CONSENTIMIENTO`, `PREFERENCIAS`, `OBSERVACIONES` | Ficha única de cliente; consentimiento independiente de la compra. |
@@ -27,7 +27,7 @@ El repositorio de GitHub es público: contiene código y pruebas ficticias, **nu
 7. Un cliente usa siempre el mismo `CLIENTE_ID`, aunque compre productos, reserve tarot, realice una carta astral o participe de un curso.
 8. El permiso para mensajes comerciales se registra expresamente en `CONSENTIMIENTO_CONTACTO`. No se infiere de una venta ni de una sesión; no se envían mensajes automáticamente.
 
-**Estado:** las hojas de catálogo, revisión y CRM están preparadas en el Google Sheets de Lucy; el procesador sigue en fase de prueba en GitHub. No está instalado bajo su cuenta ni conectado a operaciones reales.
+**Finanzas y ventas:** una venta confirmada agrega un único `INGRESO` en `FINANZAS_MOVIMIENTOS`, con `ORIGEN=VENTA_FLORA`, `REFERENCIA_ID=VENTA_ID` y el mismo `REQUEST_ID`. El bloqueo compartido y la comprobación de la clave hacen que reintentar no duplique ni el detalle ni el ingreso; un reintento también completa el ingreso si Finanzas falló después de guardar el detalle. Las ventas gratuitas (cobro cero) no crean movimientos de ingreso.
 
 ## Integración de ventas al CRM (fase de prueba)
 
