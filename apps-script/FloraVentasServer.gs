@@ -43,7 +43,7 @@ function FLORA_ventasListar() {
   if(n<2)return {productos:productos,ventas:[]};
   var filas=h.getRange(2,1,n-1,14).getValues().filter(function(r){return r[0];}), grupos={}, orden=[];
   filas.forEach(function(r){var k=String(r[6]||r[0]);if(!grupos[k]){grupos[k]={id:String(r[0]),fecha:FLORA_ventasFechaDisplay_(r[1]),canal:String(r[2]||''),medioPago:String(r[9]||''),cuenta:String(r[13]||''),cliente:String(r[10]||''),items:[],subtotal:0,descuento:0,total:0,descuentoTipo:String(r[11]||'NINGUNO'),requestId:String(r[6]||'')};orden.push(k);}var g=grupos[k],q=Number(r[4]||0),p=Number(r[8]||0);g.items.push({producto:nombres[String(r[3])]||String(r[3]),productoId:String(r[3]),cantidad:q,precio:p,importe:Number(r[5]||0)});g.subtotal+=p*q;g.descuento+=Number(r[12]||0);g.total+=Number(r[5]||0);});
-  return {productos:productos,ventas:orden.map(function(k){var g=grupos[k];g.subtotal=FLORA_ventasMoneda_(g.subtotal);g.descuento=FLORA_ventasMoneda_(g.descuento);g.total=FLORA_ventasMoneda_(g.total);return g;}).reverse().slice(0,20)};
+  return {productos:productos,ventas:orden.map(function(k){var g=grupos[k];g.subtotal=FLORA_ventasMoneda_(g.subtotal);g.descuento=FLORA_ventasMoneda_(g.descuento);g.total=FLORA_ventasMoneda_(g.total);return g;}).reverse()};
 }
 function FLORA_ventasPreparar_(m, productos) {
   if(!m||!Array.isArray(m.items)||m.items.length<1||m.items.length>30)throw new Error('Agregá entre 1 y 30 artículos');
