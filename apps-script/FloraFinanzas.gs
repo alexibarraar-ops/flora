@@ -35,10 +35,11 @@ function FLORA_finValidar_(m) {
   if (!opciones || opciones.indexOf(m.categoria)<0) throw new Error('Tipo o categoría inválidos');
   var fecha=FLORA_finFecha_(m.fecha);
   var importe=Number(m.importe);
-  if (!isFinite(importe)||importe<=0||importe>999999999||Math.round(importe*100)!==importe*100) throw new Error('Importe inválido');
+  if (!isFinite(importe)||importe<=0||importe>999999999||Math.abs(Math.round(importe*100)-importe*100)>0.00001) throw new Error('Importe inválido');
   var detalle=FLORA_finTexto_(m.detalle,'Detalle',120);
   var cuenta=FLORA_finTexto_(m.cuenta,'Cuenta',60);
   var medio=FLORA_finTexto_(m.medioPago,'Medio de pago',40);
+  if (!((medio==='Efectivo'&&cuenta==='Efectivo')||(medio==='Transferencia'&&cuenta==='Mercado Pago'))) throw new Error('Elegí Efectivo o Mercado Pago');
   if (!/^[a-zA-Z0-9_-]{12,100}$/.test(String(m.requestId||''))) throw new Error('Identificador inválido');
   return {fecha:fecha,tipo:tipo,categoria:m.categoria,detalle:detalle,importe:importe,cuenta:cuenta,medio:medio,requestId:m.requestId};
 }
@@ -52,7 +53,7 @@ function FLORA_finConsultar(mes) {
   if (!/^\d{4}-\d{2}$/.test(mes)) throw new Error('Mes inválido');
   var hoja=FLORA_finHoja_();
   var rows=hoja.getLastRow()>1?hoja.getRange(2,1,hoja.getLastRow()-1,16).getValues():[];
-  var items=rows.filter(function(r){return r[0] && FLORA_finFechaDisplay_(r[1]).slice(0,7)===mes && r[8]==='CONFIRMADO';}).map(function(r){return {id:String(r[0]),fecha:FLORA_finFechaDisplay_(r[1]),origen:String(r[9]),tipo:String(r[2]),categoria:String(r[3]),detalle:String(r[4]),importe:Number(r[5]),cuenta:String(r[6]),medioPago:String(r[7])};});
+  var items=rows.filter(function(r){return r[0] && FLORA_finFechaDisplay_(r[1]).slice(0,7)===mes && r[8]==='CONFIRMADO';}).map(function(r){return {id:String(r[0]),fecha:FLORA_finFechaDisplay_(r[1]),origen:String(r[9]),tipo:String(r[2]),categoria:String(r[3]),detalle:String(r[4]),importe:Number(r[5]),cuenta:String(r[6]),medioPago:String(r[7]),version:FLORA_finVersion_(r),referencia:String(r[10])};});
   var resumen={ingresos:0,compras:0,gastos:0,retiros:0,resultado:0,flujo:0};
   items.forEach(function(m){if(m.tipo==='INGRESO')resumen.ingresos+=m.importe; else if(m.tipo==='COMPRA')resumen.compras+=m.importe;else if(m.tipo==='GASTO')resumen.gastos+=m.importe;else if(m.tipo==='RETIRO')resumen.retiros+=m.importe;});
   resumen.resultado=resumen.ingresos-resumen.compras-resumen.gastos;
@@ -103,4 +104,24 @@ function FLORA_finAnular(id) {
     if(String(hoja.getRange(pos+2,9).getValue())!=='ANULADO') throw new Error('No se verificó la anulación');
     return {anulado:true,duplicado:false,id:id};
   } finally {lock.releaseLock();}
+}
+
+function FLORA_finVersion_(r){return JSON.stringify([FLORA_finFechaDisplay_(r[1]),String(r[2]),String(r[3]),String(r[4]),Number(r[5]),String(r[6]),String(r[7]),String(r[14]||'')]);}
+function FLORA_finEditar(m){
+  if(!m||!/^FLF-[a-f0-9-]{36}$/.test(String(m.id||'')))throw new Error('Movimiento inválido');
+  var lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error('Sistema ocupado');
+  try{
+    var h=FLORA_finHoja_(),rs=FLORA_saldoFilas_(h,16),i=rs.findIndex(function(r){return r[0]===m.id;});
+    if(i<0)throw new Error('Movimiento inexistente');
+    var r=rs[i];if(r[9]!=='MANUAL'||r[8]!=='CONFIRMADO')throw new Error('Solo movimientos manuales confirmados. Las ventas se editan desde Ventas.');
+    m.requestId=String(r[11]);var d=FLORA_finValidar_(m);
+    if(d.tipo!==r[2])throw new Error('No se puede cambiar el tipo del movimiento');
+    var nuevo=r.slice();nuevo[1]=d.fecha;nuevo[3]=d.categoria;nuevo[4]=d.detalle;nuevo[5]=d.importe;nuevo[6]=d.cuenta;nuevo[7]=d.medio;nuevo[15]=d.fecha.slice(0,7);
+    if(FLORA_finVersion_(nuevo)===FLORA_finVersion_(r))return {guardado:true};
+    if(m.version!==FLORA_finVersion_(r))throw new Error('El movimiento cambió. Actualizá el listado.');
+    nuevo[14]=String(r[14]||'')+' | Edición '+Utilities.formatDate(new Date(),'America/Argentina/Buenos_Aires','yyyy-MM-dd HH:mm:ss')+' por '+Session.getActiveUser().getEmail()+' | Antes: '+JSON.stringify([FLORA_finFechaDisplay_(r[1]),r[3],r[4],r[5],r[6],r[7]]);
+    h.getRange(i+2,1,1,16).setValues([nuevo]);SpreadsheetApp.flush();
+    if(FLORA_finVersion_(h.getRange(i+2,1,1,16).getValues()[0])!==FLORA_finVersion_(nuevo))throw new Error('No se verificó la edición; revisá el movimiento');
+    return {guardado:true};
+  }finally{lock.releaseLock();}
 }
