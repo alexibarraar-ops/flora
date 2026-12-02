@@ -80,3 +80,48 @@ function FLORA_finRegistrarVenta_(venta){
   if(existentes.length>1)throw new Error('Hay más de un movimiento financiero con este identificador; no se agregó otro');if(existentes.length){var r=existentes[0];if(String(r[2])!=='INGRESO'||String(r[9])!=='VENTA_FLORA'||String(r[10])!==ventaId||FLORA_finFechaDisplay_(r[1])!==fecha||Number(r[5])!==importe||String(r[6])!==cuenta||String(r[7])!==medio)throw new Error('El identificador financiero ya corresponde a otro movimiento');return{registrado:true,duplicado:true,id:String(r[0])};}
   var now=new Date(),marca=Utilities.formatDate(now,'America/Argentina/Buenos_Aires',"yyyy-MM-dd'T'HH:mm:ss"),id='FLF-'+Utilities.getUuid(),correo=Session.getActiveUser().getEmail(),obs=venta.descuento>0?('Descuento '+venta.descuentoTipo+': $'+Number(venta.descuento).toFixed(2)):'';hoja.appendRow([id,fecha,'INGRESO','Otro ingreso',detalle,importe,cuenta,medio,'CONFIRMADO','VENTA_FLORA',ventaId,requestId,marca,correo,obs,fecha.slice(0,7)]);SpreadsheetApp.flush();var ultimo=hoja.getRange(hoja.getLastRow(),1,1,16).getValues()[0];if(String(ultimo[0])!==id||String(ultimo[9])!=='VENTA_FLORA'||String(ultimo[10])!==ventaId||String(ultimo[11])!==requestId)throw new Error('No se pudo verificar el ingreso de la venta');return{registrado:true,duplicado:false,id:id};
 }
+
+/** Corrige únicamente la imputación del cobro existente, sin crear movimientos. */
+function FLORA_ventasEditarPago(m){
+  FLORA_ventasValidarAcceso_();
+  if(!m||m.confirmado!==true||!/^FLV-[a-f0-9-]{36}$/.test(String(m.id||'')))throw new Error('Venta inválida');
+  var medio=String(m.medioPago||''),cuenta=String(m.cuenta||'');
+  if(!((medio==='Efectivo'&&cuenta==='Efectivo')||(medio==='Transferencia'&&['Banco','Mercado Pago'].indexOf(cuenta)>=0)||(medio==='Otro'&&cuenta==='Otra cuenta')))throw new Error('Elegí una forma de pago válida');
+  var lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error('Sistema ocupado. Reintentá.');
+  try{
+    var h=FLORA_ventasHoja_(),f=FLORA_finHoja_(),vs=h.getLastRow()>1?h.getRange(2,1,h.getLastRow()-1,14).getValues():[],fs=f.getLastRow()>1?f.getRange(2,1,f.getLastRow()-1,16).getValues():[];
+    var plan=FLORA_ventasPlanPago_(vs,fs,m);
+    if(plan.sinCambios)return {guardado:true,sinCambios:true};
+    var marca=Utilities.formatDate(new Date(),'America/Argentina/Buenos_Aires','yyyy-MM-dd HH:mm:ss'),usuario=Session.getActiveUser().getEmail();
+    var nota=' | Pago corregido '+marca+' por '+usuario+' : '+plan.anteriorMedio+'/'+plan.anteriorCuenta+' → '+medio+'/'+cuenta;
+    var cambios=[];
+    plan.lineas.forEach(function(x){cambios.push({hoja:h,fila:x.i+2,col:10,antes:x.r[9],despues:medio},{hoja:h,fila:x.i+2,col:14,antes:x.r[13],despues:cuenta},{hoja:h,fila:x.i+2,col:8,antes:x.r[7],despues:String(x.r[7]||'')+nota});});
+    if(plan.fin){var x=plan.fin;cambios.push({hoja:f,fila:x.i+2,col:7,antes:x.r[6],despues:cuenta},{hoja:f,fila:x.i+2,col:8,antes:x.r[7],despues:medio},{hoja:f,fila:x.i+2,col:15,antes:x.r[14],despues:String(x.r[14]||'')+nota});}
+    var aplicados=[];
+    try{
+      cambios.forEach(function(c){aplicados.push(c);c.hoja.getRange(c.fila,c.col).setValue(c.despues);});
+      SpreadsheetApp.flush();
+      if(cambios.some(function(c){return String(c.hoja.getRange(c.fila,c.col).getValue())!==String(c.despues);}))throw new Error('No se pudo verificar el cambio');
+    }catch(e){
+      try{aplicados.reverse().forEach(function(c){c.hoja.getRange(c.fila,c.col).setValue(c.antes);});SpreadsheetApp.flush();if(aplicados.some(function(c){return String(c.hoja.getRange(c.fila,c.col).getValue())!==String(c.antes);}))throw new Error('Reversión no verificada');}
+      catch(rev){throw new Error('No se pudo verificar la reversión. Revisar venta '+m.id+' antes de reintentar.');}
+      throw new Error('No se guardó el cambio; se restauraron los datos. '+e.message);
+    }
+    return {guardado:true,id:m.id,medioPago:medio,cuenta:cuenta};
+  }finally{lock.releaseLock();}
+}
+function FLORA_ventasPlanPago_(vs,fs,m){
+  var lineas=vs.map(function(r,i){return {r:r,i:i};}).filter(function(x){return String(x.r[0])===m.id;});
+  if(!lineas.length)throw new Error('Venta inexistente');
+  var primero=lineas[0].r,req=String(primero[6]||''),fecha=FLORA_ventasFechaDisplay_(primero[1]),oldMedio=String(primero[9]),oldCuenta=String(primero[13]);
+  if(!req||lineas.some(function(x){return String(x.r[6])!==req||FLORA_ventasFechaDisplay_(x.r[1])!==fecha||String(x.r[9])!==oldMedio||String(x.r[13])!==oldCuenta;}))throw new Error('Detalle inconsistente; requiere revisión');
+  if(vs.some(function(r){return String(r[6])===req&&String(r[0])!==m.id;}))throw new Error('Identificador de venta repetido');
+  var total=0;lineas.forEach(function(x){var n=Number(x.r[5]);if(!Number.isFinite(n)||n<0)throw new Error('Importe inválido');total+=Math.round(n*100);});
+  var matches=fs.map(function(r,i){return {r:r,i:i};}).filter(function(x){return String(x.r[10])===m.id||String(x.r[11])===req;});
+  if(matches.length!==(total>0?1:0))throw new Error('No hay un único cobro asociado; requiere revisión');
+  var fin=matches[0]||null;
+  if(fin){var r=fin.r;if(r[2]!=='INGRESO'||r[8]!=='CONFIRMADO'||r[9]!=='VENTA_FLORA'||String(r[10])!==m.id||String(r[11])!==req||FLORA_finFechaDisplay_(r[1])!==fecha||Math.round(Number(r[5])*100)!==total||String(r[6])!==oldCuenta||String(r[7])!==oldMedio)throw new Error('El cobro no coincide con la venta; requiere revisión');}
+  var sinCambios=oldMedio===m.medioPago&&oldCuenta===m.cuenta;
+  if(!sinCambios&&(oldMedio!==m.anteriorMedio||oldCuenta!==m.anteriorCuenta))throw new Error('La venta cambió. Actualizá el listado.');
+  return {lineas:lineas,fin:fin,anteriorMedio:oldMedio,anteriorCuenta:oldCuenta,sinCambios:sinCambios};
+}
