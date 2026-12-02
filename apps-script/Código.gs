@@ -4,6 +4,7 @@ function doGet(e) {
   if (modulo === 'finanzas') { FLORA_finLibro_(); return FLORA_renderPrivado_('FloraFinanzasPrivado','Mis finanzas · Flora OS'); }
   if (modulo === 'agenda') { FLORA_agendaValidarAcceso_(); return FLORA_renderPrivado_('FloraAgenda','Agenda · Flora OS').setTitle('Agenda · Flora OS'); }
   if (modulo === 'ventas') { FLORA_ventasValidarAcceso_(); return FLORA_renderPrivado_('FloraVentas','Ventas · Flora OS').setTitle('Ventas · Flora OS'); }
+  if (modulo === 'jardin') { FLORA_productosPrivadosLibro_(); return FLORA_renderPrivado_('FloraJardin','Mi jardín · Flora OS'); }
   return FLORA_renderPrivado_('FloraProductosPrivado','Mis productos · Flora OS').setTitle('Mis productos · Flora OS');
 
 }
