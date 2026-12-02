@@ -4,7 +4,8 @@ function FLORA_jardinConsultar(desde,hasta){
   if(desde>hasta)throw new Error('Revisá las fechas');
   var libro=FLORA_productosPrivadosLibro_();
   function filas(h,n){return h.getLastRow()>1?h.getRange(2,1,h.getLastRow()-1,n).getValues():[];}
-  return FLORA_jardinCalcular_(filas(libro.getSheetByName('PRODUCTOS'),9),filas(FLORA_ventasHoja_(),14),filas(FLORA_finHoja_(),16),desde,hasta);
+  var resultado=FLORA_jardinCalcular_(filas(libro.getSheetByName('PRODUCTOS'),9),filas(FLORA_ventasHoja_(),14),filas(FLORA_finHoja_(),16),desde,hasta);
+  resultado.disponible=FLORA_saldoConsultar(hasta);return resultado;
 }
 function FLORA_jardinCalcular_(catalogo,ventas,finanzas,desde,hasta){
   var productos=new Map(),clientes=new Map(),gastos=new Map(),ordenes=new Map();
