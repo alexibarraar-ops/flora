@@ -88,3 +88,34 @@ function FLORA_reservasDatosPublicos(){
  respuesta.withItemResponse(items[5].asCheckboxItem().createResponse(['Sí, acepto']));
  return {url:f.getPublishedUrl(),prefill:respuesta.toPrefilledUrl()};
 }
+
+/** FormResponse.submit() does not fire installable form-submit triggers.
+ * Poll the same existing form using a time-driven trigger owned by its administrator.
+ * Store a cursor so routine polling does not repeatedly read the entire form history.
+ */
+function FLORA_reservasActivarImportacion(){
+ FLORA_productosPrivadosLibro_();
+ var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM');
+ if(!id)throw Error('Configurá primero el formulario existente');
+ var owner=p.getProperty('FLORA_RESERVAS_AVISO'),email=Session.getEffectiveUser().getEmail();
+ if(!email||owner!==email)throw Error('Activá la importación desde la cuenta que administra el formulario');
+ FormApp.openById(id);
+ var t=ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()==='FLORA_reservasImportacionProgramada_';});
+ if(!t.length)ScriptApp.newTrigger('FLORA_reservasImportacionProgramada_').timeBased().everyMinutes(1).create();
+ return {activo:true};
+}
+function FLORA_reservasImportacionProgramada_(){
+ var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM');
+ if(!id)return;
+ var owner=p.getProperty('FLORA_RESERVAS_AVISO');
+ if(!owner||Session.getEffectiveUser().getEmail()!==owner)throw Error('Cuenta de importación no autorizada');
+ var f=FormApp.openById(id),now=Date.now(),cursor=Number(p.getProperty('FLORA_RESERVAS_CURSOR')||0),start=cursor?Math.max(0,cursor-300000):0;
+ var responses=cursor?f.getResponses(new Date(start)):f.getResponses(),nuevas=0,errores=0;
+ responses.forEach(function(r){try{if(FLORA_reservasImportar_(r).nueva)nuevas++;}catch(e){errores++;console.error('Respuesta de reservas pendiente de revisión');}});
+ if(!errores)p.setProperty('FLORA_RESERVAS_CURSOR',String(now));
+ if(nuevas)FLORA_reservasAviso_('Nuevas solicitudes de sesión','Hay '+nuevas+' solicitudes nuevas en Mi agenda. Revisá los datos y confirmá los horarios.');
+ if(errores){
+ var last=Number(p.getProperty('FLORA_RESERVAS_ERROR_AVISO')||0);
+ if(now-last>3600000){p.setProperty('FLORA_RESERVAS_ERROR_AVISO',String(now));FLORA_reservasAviso_('Solicitudes para revisar','Hay respuestas guardadas que no pudieron importarse. Revisá Mis reservas.');}
+ }
+}
