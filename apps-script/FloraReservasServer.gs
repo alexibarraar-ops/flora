@@ -8,7 +8,7 @@ var FLORA_RESERVAS_CAMPOS=['Nombre y apellido','WhatsApp con código de país','
 function FLORA_reservasEstado(){
  FLORA_productosPrivadosLibro_();
  var p=PropertiesService.getScriptProperties();
- return {url:p.getProperty('FLORA_RESERVAS_URL')||'',configurado:!!p.getProperty('FLORA_RESERVAS_URL')};
+ return {url:p.getProperty('FLORA_RESERVAS_URL')||'',landing:p.getProperty('FLORA_RESERVAS_LANDING')||'',configurado:!!p.getProperty('FLORA_RESERVAS_URL')};
 }
 function FLORA_reservasConfigurar(){
  var libro=FLORA_productosPrivadosLibro_();if(libro.getId()!==FLORA_RESERVAS_DB)throw new Error('Base de Flora incorrecta');
@@ -70,4 +70,21 @@ function FLORA_reservasImportar_(res){
  if(!FLORA_saldoFilas_(a,12).some(function(r){return r[0]===agid&&String(r[9])===req;}))throw new Error('No se verificó la solicitud');
  return {nueva:true};
  }finally{lock.releaseLock();}
+}
+
+/** Public landing metadata: only the responder URL and question identifiers; no customer data. */
+function FLORA_reservasDatosPublicos(){
+ FLORA_productosPrivadosLibro_();
+ var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM');
+ if(!id)throw new Error('Configurá primero las reservas');
+ var f=FormApp.openById(id);
+ var items=FLORA_RESERVAS_CAMPOS.map(function(t){var a=f.getItems().filter(function(x){return x.getTitle()===t;});if(a.length!==1)throw new Error('Revisá las preguntas del formulario');return a[0];});
+ var respuesta=f.createResponse();
+ respuesta.withItemResponse(items[0].asTextItem().createResponse('FLORA_NOMBRE'));
+ respuesta.withItemResponse(items[1].asTextItem().createResponse('5491111111111'));
+ respuesta.withItemResponse(items[2].asMultipleChoiceItem().createResponse('Tarot'));
+ respuesta.withItemResponse(items[3].asTextItem().createResponse('20/12/2026'));
+ respuesta.withItemResponse(items[4].asTextItem().createResponse('15:30'));
+ respuesta.withItemResponse(items[5].asCheckboxItem().createResponse(['Sí, acepto']));
+ return {url:f.getPublishedUrl(),prefill:respuesta.toPrefilledUrl()};
 }
