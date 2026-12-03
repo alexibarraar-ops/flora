@@ -49,7 +49,7 @@ function FLORA_agendaCambiarEstado(id, estado){
     var h=FLORA_agendaHoja_(), n=h.getLastRow();
     if(n<2) throw new Error('No se encontró el turno');
     var ids=h.getRange(2,1,n-1,1).getValues();
-    for(var i=0;i<ids.length;i++) if(String(ids[i][0])===String(id)){var filas=h.getRange(2,1,n-1,12).getValues(),r=filas[i];if(estado==='PENDIENTE'||estado==='CONFIRMADO')FLORA_agendaConflicto_(filas,FLORA_agendaFecha_(r[1]),FLORA_agendaHora_(r[2]),String(id));h.getRange(i+2,8).setValue(estado);SpreadsheetApp.flush();return {ok:true};}
+    for(var i=0;i<ids.length;i++) if(String(ids[i][0])===String(id)){var filas=h.getRange(2,1,n-1,12).getValues(),r=filas[i];if(String(r[7])==='SOLICITUD'&&estado!=='CANCELADO'&&estado!=='CONFIRMADO')throw new Error('Confirmá o cancelá la solicitud');if(estado==='PENDIENTE'||estado==='CONFIRMADO'){var hora=FLORA_agendaHora_(r[2]);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw new Error('Editá la solicitud y asigná un horario antes de confirmar');if(!r[3])throw new Error('Vinculá un contacto antes de confirmar');FLORA_agendaConflicto_(filas,FLORA_agendaFecha_(r[1]),hora,String(id));}h.getRange(i+2,8).setValue(estado);SpreadsheetApp.flush();return {ok:true};}
     throw new Error('No se encontró el turno');
   } finally {lock.releaseLock();}
 }
@@ -60,7 +60,7 @@ function FLORA_agendaHora_(v){
  var m=String(v||'').match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);return m?('0'+m[1]).slice(-2)+':'+m[2]:String(v||'');
 }
 function FLORA_agendaConflicto_(filas,fecha,hora,excluir){
- if(filas.some(function(r){return r[0]&&String(r[0])!==excluir&&String(r[7]).toUpperCase()!=='CANCELADO'&&FLORA_agendaFecha_(r[1])===fecha&&FLORA_agendaHora_(r[2])===hora;}))throw new Error('Ya hay un turno a las '+hora+' de ese día. Elegí otro horario.');
+ if(filas.some(function(r){return r[0]&&String(r[0])!==excluir&&['CANCELADO','SOLICITUD'].indexOf(String(r[7]).toUpperCase())<0&&FLORA_agendaFecha_(r[1])===fecha&&FLORA_agendaHora_(r[2])===hora;}))throw new Error('Ya hay un turno a las '+hora+' de ese día. Elegí otro horario.');
 }
 function FLORA_agendaVersion_(r){return JSON.stringify([FLORA_agendaFecha_(r[1]),FLORA_agendaHora_(r[2]),String(r[4]||''),String(r[5]||''),String(r[7]||''),String(r[8]||'')]);}
 function FLORA_agendaEditar(m){
@@ -72,9 +72,9 @@ function FLORA_agendaEditar(m){
  var h=FLORA_agendaHoja_(),filas=h.getLastRow()>1?h.getRange(2,1,h.getLastRow()-1,12).getValues():[],i=filas.findIndex(function(r){return String(r[0])===String(m.id);});
  if(i<0)throw new Error('Turno inexistente');
  var r=filas[i],nuevo=r.slice();
- if(['PENDIENTE','CONFIRMADO'].indexOf(String(r[7]))<0)throw new Error('Solo se editan turnos pendientes o confirmados');
+ if(['PENDIENTE','CONFIRMADO','SOLICITUD'].indexOf(String(r[7]))<0)throw new Error('Solo se editan turnos pendientes o confirmados');
  nuevo[1]=fecha;nuevo[2]=hora;nuevo[4]=cliente;nuevo[5]=servicio;nuevo[8]=notas;
- if(FLORA_agendaVersion_(nuevo)===FLORA_agendaVersion_(r))return {id:m.id,guardado:true};
+ if(FLORA_agendaVersion_(nuevo)===FLORA_agendaVersion_(r)&&r[3]&&!m.whatsapp)return {id:m.id,guardado:true};
  if(m.version!==FLORA_agendaVersion_(r))throw new Error('El turno cambió. Actualizá la agenda.');
  FLORA_agendaConflicto_(filas,fecha,hora,String(m.id));
  if(String(r[4])!==cliente||!r[3]||m.whatsapp){var c=FLORA_crmResolver_('',cliente,m.whatsapp,true);nuevo[3]=c.id;nuevo[4]=c.nombre;}
