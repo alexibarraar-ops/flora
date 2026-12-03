@@ -23,7 +23,7 @@ function FLORA_agendaGuardar(m){
   FLORA_finFecha_(fecha);
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Error('Ingresá una hora válida');
   if(!cliente || cliente.length>120) throw new Error('Ingresá el nombre del cliente');
-  if(['Revolución solar','Terapia floral','Tarot'].indexOf(servicio)<0) throw new Error('Ingresá el servicio');
+  if(['Revolución solar','Terapia floral','Terapia floral con gotero','Terapia floral sin gotero','Tarot'].indexOf(servicio)<0) throw new Error('Ingresá el servicio');
   var senia=0;
 
   var notas=String(m.notas||'').trim(); if(notas.length>500) throw new Error('Las notas no pueden superar 500 caracteres');
@@ -67,7 +67,7 @@ function FLORA_agendaVersion_(r){return JSON.stringify([FLORA_agendaFecha_(r[1])
 function FLORA_agendaEditar(m){
  if(!m||!m.id)throw new Error('Turno inválido');
  var fecha=FLORA_finFecha_(m.fecha),hora=String(m.hora||''),cliente=String(m.cliente||'').trim(),servicio=String(m.servicio||''),notas=String(m.notas||'').trim();
- if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!cliente||cliente.length>120||['Revolución solar','Terapia floral','Tarot'].indexOf(servicio)<0||notas.length>500)throw new Error('Revisá los datos');
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!cliente||cliente.length>120||['Revolución solar','Terapia floral','Terapia floral con gotero','Terapia floral sin gotero','Tarot'].indexOf(servicio)<0||notas.length>500)throw new Error('Revisá los datos');
  var lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error('Sistema ocupado');
  try{
  var h=FLORA_agendaHoja_(),filas=h.getLastRow()>1?h.getRange(2,1,h.getLastRow()-1,12).getValues():[],i=filas.findIndex(function(r){return String(r[0])===String(m.id);});
