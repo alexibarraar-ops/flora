@@ -119,3 +119,5 @@ function FLORA_reservasImportacionProgramada_(){
  if(now-last>3600000){p.setProperty('FLORA_RESERVAS_ERROR_AVISO',String(now));FLORA_reservasAviso_('Solicitudes para revisar','Hay respuestas guardadas que no pudieron importarse. Revisá Mis reservas.');}
  }
 }
+
+function FLORA_reservasConfiguracionTecnica(){FLORA_productosPrivadosLibro_();var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM');if(!id||Session.getEffectiveUser().getEmail()!==p.getProperty('FLORA_RESERVAS_AVISO'))throw Error('Solo la cuenta administradora del formulario puede consultar esta configuración');FormApp.openById(id);return {formId:id};}
