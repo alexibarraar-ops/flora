@@ -1,6 +1,7 @@
 /** Flora OS: vista privada y de solo lectura, vinculada a FLORA_OS_DB. */
 function doGet(e) {
   var modulo = e && e.parameter ? String(e.parameter.modulo || '') : '';
+  if (modulo === 'reservas') { FLORA_productosPrivadosLibro_(); return FLORA_renderPrivado_('FloraReservas','Mis reservas · Flora OS'); }
   if (modulo === 'clientes') { FLORA_productosPrivadosLibro_(); return FLORA_renderPrivado_('FloraClientes','Mis vínculos · Flora OS'); }
   if (modulo === 'finanzas') { FLORA_finLibro_(); return FLORA_renderPrivado_('FloraFinanzasPrivado','Mis finanzas · Flora OS'); }
   if (modulo === 'agenda') { FLORA_agendaValidarAcceso_(); return FLORA_renderPrivado_('FloraAgenda','Agenda · Flora OS').setTitle('Agenda · Flora OS'); }
