@@ -19,7 +19,7 @@ function FLORA_reservasConfigurar(){
  var campos=FLORA_RESERVAS_CAMPOS;
  f.setTitle(FLORA_RESERVAS_TITULO).setDescription('Un espacio para vos. Elegí tu sesión y una fecha de preferencia. Lucy te contactará por WhatsApp para confirmar el horario. Los datos se usarán para gestionar la solicitud; recibir promociones es opcional. No incluyas información de salud.').setConfirmationMessage('¡Gracias por elegir Flora! 🌷 Recibimos tu solicitud. Lucy te contactará para confirmar disponibilidad y coordinar tu sesión. Todavía no es un turno confirmado.').setCollectEmail(false).setLimitOneResponsePerUser(false).setAllowResponseEdits(false).setPublishingSummary(false).setShowLinkToRespondAgain(false);
  var items=f.getItems();
- function campo(i,crear){var a=items.filter(function(x){return x.getTitle()===campos[i];});if(a.length>1)throw new Error('Preguntas duplicadas en formulario');return a.length?a[0]:crear().setTitle(campos[i]);}
+ function campo(i,crear){var a=items.filter(function(x){return x.getTitle()===campos[i];});if(a.length>1)throw new Error('Preguntas duplicadas en formulario');if(a.length)return a[0];var nuevo=crear();nuevo.setTitle(campos[i]);return f.getItemById(nuevo.getId());}
  var nombre=campo(0,function(){return f.addTextItem();}).asTextItem();nombre.setRequired(true).setValidation(FormApp.createTextValidation().requireTextLengthGreaterThanOrEqualTo(2).build());
  var tel=campo(1,function(){return f.addTextItem();}).asTextItem();tel.setRequired(true).setHelpText('Ejemplo: +54 9 11 1234 5678').setValidation(FormApp.createTextValidation().requireTextMatchesPattern('^[+0-9 ()-]{7,25}$').build());
  campo(2,function(){return f.addMultipleChoiceItem();}).asMultipleChoiceItem().setChoiceValues(FLORA_RESERVAS_SERVICIOS).setRequired(true);
