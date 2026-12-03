@@ -33,8 +33,7 @@ function FLORA_agendaGuardar(m){
   try{
     var h=FLORA_agendaHoja_(), n=h.getLastRow();
     if(n>1){var filas=h.getRange(2,1,n-1,12).getValues();var anterior=filas.find(function(r){return String(r[9])===requestId;});if(anterior){if(FLORA_agendaFecha_(anterior[1])!==fecha||FLORA_agendaHora_(anterior[2])!==hora||String(anterior[4])!==cliente||String(anterior[5])!==servicio||String(anterior[8]||'')!==notas)throw new Error('Solicitud ya usada con otros datos');return {id:String(anterior[0]),duplicado:true};}FLORA_agendaConflicto_(filas,fecha,hora,'');}
-    var libro=FLORA_productosPrivadosLibro_(), clientes=libro.getSheetByName('CLIENTES'), clienteId='';
-    if(clientes && clientes.getLastRow()>1){var cs=clientes.getRange(2,1,clientes.getLastRow()-1,2).getValues(); for(var j=0;j<cs.length;j++) if(String(cs[j][1]||'').trim().toLowerCase()===cliente.toLowerCase()){clienteId=String(cs[j][0]||'');break;}}
+    var contacto=FLORA_crmResolver_('',cliente,m.whatsapp,true),clienteId=contacto.id;cliente=contacto.nombre;
     var id='FAG-'+Utilities.getUuid();
     h.appendRow([id,fecha,hora,clienteId,cliente,servicio,senia,estado,notas,requestId,new Date(),Session.getActiveUser().getEmail()||'']);
     SpreadsheetApp.flush();
@@ -78,7 +77,7 @@ function FLORA_agendaEditar(m){
  if(FLORA_agendaVersion_(nuevo)===FLORA_agendaVersion_(r))return {id:m.id,guardado:true};
  if(m.version!==FLORA_agendaVersion_(r))throw new Error('El turno cambió. Actualizá la agenda.');
  FLORA_agendaConflicto_(filas,fecha,hora,String(m.id));
- if(String(r[4])!==cliente){nuevo[3]='';var cs=FLORA_productosPrivadosLibro_().getSheetByName('CLIENTES');if(cs&&cs.getLastRow()>1){var match=cs.getRange(2,1,cs.getLastRow()-1,2).getValues().find(function(x){return String(x[1]).trim().toLowerCase()===cliente.toLowerCase();});if(match)nuevo[3]=String(match[0]);}}
+ if(String(r[4])!==cliente||!r[3]||m.whatsapp){var c=FLORA_crmResolver_('',cliente,m.whatsapp,true);nuevo[3]=c.id;nuevo[4]=c.nombre;}
  h.getRange(i+2,1,1,12).setValues([nuevo]);SpreadsheetApp.flush();
  if(FLORA_agendaVersion_(h.getRange(i+2,1,1,12).getValues()[0])!==FLORA_agendaVersion_(nuevo))throw new Error('No se verificó el cambio; revisá la agenda');
  return {id:m.id,guardado:true};
