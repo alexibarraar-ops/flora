@@ -11,10 +11,10 @@ function FLORA_crmListar(){return FLORA_crmFilas_().filter(function(r){return r[
 function FLORA_crmResolver_(id,nombre,whatsapp,obligatorio){
  var filas=FLORA_crmFilas_(),n=FLORA_crmTexto_(nombre,120),tel=FLORA_crmTelefono_(whatsapp);
  if(id){var r=filas.find(function(r){return String(r[0])===String(id);});if(!r)throw new Error('Cliente inexistente');return {id:String(r[0]),nombre:String(r[1])};}
- if(!n){if(obligatorio)throw new Error('Identificá al cliente de la sesión');return {id:'',nombre:''};}
+ if(!n){if(tel)throw new Error('Ingresá el nombre del contacto');if(obligatorio)throw new Error('Identificá al cliente de la sesión');return {id:'',nombre:''};}
  if(tel&&(tel.length<7||tel.length>15))throw new Error('Revisá el WhatsApp');
  var matches=filas.filter(function(r){return r[0]&&(tel?FLORA_crmTelefono_(r[2])===tel:FLORA_crmNormal_(r[1])===FLORA_crmNormal_(n));});
- if(matches.length)throw new Error('Ya existe un contacto posible. Elegilo de la lista para evitar duplicados.');
+ if(matches.length>1)throw new Error('Hay varios contactos con ese nombre. Ingresá el WhatsApp.');if(matches.length===1){if(tel&&FLORA_crmNormal_(matches[0][1])!==FLORA_crmNormal_(n))throw new Error('El WhatsApp corresponde a otro nombre. Revisá el contacto.');return {id:String(matches[0][0]),nombre:String(matches[0][1])};}
  var newId='FLC-'+Utilities.getUuid();FLORA_crmHoja_().appendRow([newId,n,tel,'',FLORA_finFechaDisplay_(new Date()),'NO','','','']);SpreadsheetApp.flush();return {id:newId,nombre:n};
 }
 function FLORA_crmGuardar(m){
@@ -42,3 +42,5 @@ function FLORA_crmHistorial(id){
  var agenda=FLORA_saldoFilas_(FLORA_agendaHoja_(),12).filter(function(r){return String(r[3])===id;}).map(function(r){return {fecha:FLORA_agendaFecha_(r[1]),hora:FLORA_agendaHora_(r[2]),servicio:String(r[5]),estado:String(r[7])};}).sort(function(a,b){return b.fecha.localeCompare(a.fecha);});
  return {cliente:c,ventas:ventas,agenda:agenda,total:ventas.reduce(function(a,x){return a+x.total;},0)};
 }
+
+function FLORA_crmVentaColumna_(h){var c=h.getRange(1,15),v=String(c.getValue()||'');if(v==='CLIENTE_ID')return;if(v||h.getLastRow()>1&&h.getRange(2,15,h.getLastRow()-1,1).getValues().some(function(r){return r[0]!=='';}))throw new Error('Columna de cliente incompatible');c.setValue('CLIENTE_ID');}
