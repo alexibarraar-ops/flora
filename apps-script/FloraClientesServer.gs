@@ -14,7 +14,7 @@ function FLORA_crmResolver_(id,nombre,whatsapp,obligatorio){
  if(!n){if(tel)throw new Error('Ingresá el nombre del contacto');if(obligatorio)throw new Error('Identificá al cliente de la sesión');return {id:'',nombre:''};}
  if(tel&&(tel.length<7||tel.length>15))throw new Error('Revisá el WhatsApp');
  var matches=filas.filter(function(r){return r[0]&&(tel?FLORA_crmTelefono_(r[2])===tel:FLORA_crmNormal_(r[1])===FLORA_crmNormal_(n));});
- if(matches.length>1)throw new Error('Hay varios contactos con ese nombre. Ingresá el WhatsApp.');if(matches.length===1){if(tel&&FLORA_crmNormal_(matches[0][1])!==FLORA_crmNormal_(n))throw new Error('El WhatsApp corresponde a otro nombre. Revisá el contacto.');return {id:String(matches[0][0]),nombre:String(matches[0][1])};}
+ if(matches.length>1)throw new Error('Hay varios contactos con ese nombre. Ingresá el WhatsApp.');if(tel&&!matches.length){var sinTel=filas.filter(function(r){return r[0]&&!FLORA_crmTelefono_(r[2])&&FLORA_crmNormal_(r[1])===FLORA_crmNormal_(n);});if(sinTel.length===1){var idx=filas.indexOf(sinTel[0]);FLORA_crmHoja_().getRange(idx+2,3).setNumberFormat('@').setValue(tel);return {id:String(sinTel[0][0]),nombre:String(sinTel[0][1])};}if(sinTel.length>1)throw new Error('Hay varios contactos posibles');}if(matches.length===1){if(tel&&FLORA_crmNormal_(matches[0][1])!==FLORA_crmNormal_(n))throw new Error('El WhatsApp corresponde a otro nombre. Revisá el contacto.');return {id:String(matches[0][0]),nombre:String(matches[0][1])};}
  var newId='FLC-'+Utilities.getUuid();FLORA_crmHoja_().appendRow([newId,n,tel,'',FLORA_finFechaDisplay_(new Date()),'NO','','','']);SpreadsheetApp.flush();return {id:newId,nombre:n};
 }
 function FLORA_crmGuardar(m){
