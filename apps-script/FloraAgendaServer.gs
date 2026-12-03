@@ -33,7 +33,7 @@ function FLORA_agendaGuardar(m){
   try{
     var h=FLORA_agendaHoja_(), n=h.getLastRow();
     if(n>1){var filas=h.getRange(2,1,n-1,12).getValues();var anterior=filas.find(function(r){return String(r[9])===requestId;});if(anterior){if(FLORA_agendaFecha_(anterior[1])!==fecha||FLORA_agendaHora_(anterior[2])!==hora||String(anterior[4])!==cliente||String(anterior[5])!==servicio||String(anterior[8]||'')!==notas)throw new Error('Solicitud ya usada con otros datos');return {id:String(anterior[0]),duplicado:true};}FLORA_agendaConflicto_(filas,fecha,hora,'');}
-    var contacto=FLORA_crmResolver_('',cliente,m.whatsapp,true),clienteId=contacto.id;cliente=contacto.nombre;
+    var contacto=FLORA_crmResolver_('',cliente,m.whatsapp,true),clienteId=contacto.id;
     var id='FAG-'+Utilities.getUuid();
     h.appendRow([id,fecha,hora,clienteId,cliente,servicio,senia,estado,notas,requestId,new Date(),Session.getActiveUser().getEmail()||'']);
     SpreadsheetApp.flush();
@@ -49,7 +49,7 @@ function FLORA_agendaCambiarEstado(id, estado){
     var h=FLORA_agendaHoja_(), n=h.getLastRow();
     if(n<2) throw new Error('No se encontró el turno');
     var ids=h.getRange(2,1,n-1,1).getValues();
-    for(var i=0;i<ids.length;i++) if(String(ids[i][0])===String(id)){var filas=h.getRange(2,1,n-1,12).getValues(),r=filas[i];if(String(r[7])==='SOLICITUD'&&estado!=='CANCELADO'&&estado!=='CONFIRMADO')throw new Error('Confirmá o cancelá la solicitud');if(estado==='PENDIENTE'||estado==='CONFIRMADO'){var hora=FLORA_agendaHora_(r[2]);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw new Error('Editá la solicitud y asigná un horario antes de confirmar');if(!r[3])throw new Error('Vinculá un contacto antes de confirmar');FLORA_agendaConflicto_(filas,FLORA_agendaFecha_(r[1]),hora,String(id));}h.getRange(i+2,8).setValue(estado);SpreadsheetApp.flush();return {ok:true};}
+    for(var i=0;i<ids.length;i++) if(String(ids[i][0])===String(id)){var filas=h.getRange(2,1,n-1,12).getValues(),r=filas[i];if(String(r[7])==='SOLICITUD'&&estado!=='CANCELADO'&&estado!=='CONFIRMADO')throw new Error('Confirmá o cancelá la solicitud');if(estado==='PENDIENTE'||estado==='CONFIRMADO'){var hora=FLORA_agendaHora_(r[2]);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw new Error('Editá la solicitud y asigná un horario antes de confirmar');if(!r[3]&&String(r[7])==='SOLICITUD')throw new Error('Vinculá un contacto antes de confirmar');FLORA_agendaConflicto_(filas,FLORA_agendaFecha_(r[1]),hora,String(id));}h.getRange(i+2,8).setValue(estado);SpreadsheetApp.flush();return {ok:true};}
     throw new Error('No se encontró el turno');
   } finally {lock.releaseLock();}
 }
@@ -77,7 +77,7 @@ function FLORA_agendaEditar(m){
  if(FLORA_agendaVersion_(nuevo)===FLORA_agendaVersion_(r)&&r[3]&&!m.whatsapp)return {id:m.id,guardado:true};
  if(m.version!==FLORA_agendaVersion_(r))throw new Error('El turno cambió. Actualizá la agenda.');
  FLORA_agendaConflicto_(filas,fecha,hora,String(m.id));
- if(String(r[4])!==cliente||!r[3]||m.whatsapp){var c=FLORA_crmResolver_('',cliente,m.whatsapp,true);nuevo[3]=c.id;nuevo[4]=c.nombre;}
+ if(FLORA_crmNormal_(r[4])!==FLORA_crmNormal_(cliente)||!r[3]||m.whatsapp){var c=FLORA_crmResolver_('',cliente,m.whatsapp,true);nuevo[3]=c.id;nuevo[4]=c.nombre;}
  h.getRange(i+2,1,1,12).setValues([nuevo]);SpreadsheetApp.flush();
  if(FLORA_agendaVersion_(h.getRange(i+2,1,1,12).getValues()[0])!==FLORA_agendaVersion_(nuevo))throw new Error('No se verificó el cambio; revisá la agenda');
  return {id:m.id,guardado:true};
