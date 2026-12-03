@@ -14,7 +14,7 @@ function FLORA_reservasConfigurar(){
  var libro=FLORA_productosPrivadosLibro_();if(libro.getId()!==FLORA_RESERVAS_DB)throw new Error('Base de Flora incorrecta');
  var lock=LockService.getScriptLock();if(!lock.tryLock(30000))throw new Error('Sistema ocupado');
  try{
- var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM'),f;
+ var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM'),f;var email=Session.getEffectiveUser().getEmail(),owner=p.getProperty('FLORA_RESERVAS_AVISO');if(owner&&owner!==email)throw new Error('El formulario ya está administrado por otra cuenta de Google');
  if(id)f=FormApp.openById(id);else{f=FormApp.create(FLORA_RESERVAS_TITULO);p.setProperty('FLORA_RESERVAS_FORM',f.getId());f.setAcceptingResponses(false);}
  var campos=FLORA_RESERVAS_CAMPOS;
  f.setTitle(FLORA_RESERVAS_TITULO).setDescription('Un espacio para vos. Elegí tu sesión y una fecha de preferencia. Lucy te contactará por WhatsApp para confirmar el horario. Los datos se usarán para gestionar la solicitud; recibir promociones es opcional. No incluyas información de salud.').setConfirmationMessage('¡Gracias por elegir Flora! 🌷 Recibimos tu solicitud. Lucy te contactará para confirmar disponibilidad y coordinar tu sesión. Todavía no es un turno confirmado.').setCollectEmail(false).setLimitOneResponsePerUser(false).setAllowResponseEdits(false).setPublishingSummary(false).setShowLinkToRespondAgain(false);
@@ -28,7 +28,7 @@ function FLORA_reservasConfigurar(){
  campo(5,function(){return f.addCheckboxItem();}).asCheckboxItem().setChoiceValues(['Sí, acepto']).setRequired(false);
  var trigger=ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()==='FLORA_reservasEvento_'&&t.getTriggerSourceId()===f.getId();});
  if(!trigger.length)ScriptApp.newTrigger('FLORA_reservasEvento_').forForm(f).onFormSubmit().create();
- p.setProperty('FLORA_RESERVAS_AVISO',Session.getEffectiveUser().getEmail()||'');
+ p.setProperty('FLORA_RESERVAS_AVISO',email||'');
  if(typeof f.setPublished==='function')f.setPublished(true);
  f.setAcceptingResponses(true);p.setProperty('FLORA_RESERVAS_URL',f.getPublishedUrl());return FLORA_reservasEstado();
  }finally{lock.releaseLock();}
