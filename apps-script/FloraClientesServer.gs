@@ -4,7 +4,7 @@ function FLORA_crmHoja_(){var h=FLORA_productosPrivadosLibro_().getSheetByName('
 function FLORA_crmFilas_(){return FLORA_saldoFilas_(FLORA_crmHoja_(),10);}
 function FLORA_crmCumpleColumna_(h){var c=h.getRange(1,10),v=String(c.getValue()||'');if(v==='CUMPLEANIOS')return;if(v||h.getLastRow()>1&&h.getRange(2,10,h.getLastRow()-1,1).getValues().some(function(r){return r[0]!=='';}))throw new Error('Columna de cumpleaños incompatible');c.setValue('CUMPLEANIOS');}
 function FLORA_crmNormal_(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,' ');}
-function FLORA_crmTelefono_(v){return String(v||'').replace(/\D/g,'');}
+function FLORA_crmTelefono_(v){var raw=String(v||'').trim();if(raw&&!/^[+0-9 ()-]+$/.test(raw))throw new Error('Revisá el WhatsApp');return raw.replace(/\D/g,'');}
 function FLORA_crmTexto_(v,max){v=String(v||'').trim();if(v.length>max||/^[=+@-]/.test(v))throw new Error('Revisá los datos de contacto');return v;}
 function FLORA_crmFechaCumple_(v){v=String(v||'');if(!v)return '';if(!/^\d{2}-\d{2}$/.test(v))throw new Error('Cumpleaños inválido');FLORA_finFecha_('2000-'+v);return v;}
 function FLORA_crmObjeto_(r){return {id:String(r[0]),nombre:String(r[1]),whatsapp:String(r[2]||''),email:String(r[3]||''),cumple:String(r[9]||'')||String(r[7]||'').match(/^CUMPLE:(\d{2}-\d{2})$/)?.[1]||'',notas:String(r[8]||''),consentimiento:String(r[5]||'')==='SI'};}
