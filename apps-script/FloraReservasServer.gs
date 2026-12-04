@@ -38,7 +38,7 @@ function FLORA_reservasEvento_(e){
  try{var r=FLORA_reservasImportar_(e.response);if(r.nueva)FLORA_reservasAviso_('Nueva solicitud de sesión','Hay una solicitud pendiente en Mi agenda. Revisá los datos y confirmá el horario con el cliente.');}
  catch(err){FLORA_reservasAviso_('Solicitud para revisar','Una respuesta quedó guardada en Google Forms y no se pudo importar. Abrí Mis reservas y revisá las respuestas.');throw err;}
 }
-function FLORA_reservasAviso_(asunto,body){try{var email=PropertiesService.getScriptProperties().getProperty('FLORA_RESERVAS_AVISO');if(email)MailApp.sendEmail(email,'Flora · '+asunto,body);}catch(e){console.error('Aviso no enviado');}}
+function FLORA_reservasAviso_(asunto,body){try{var p=PropertiesService.getScriptProperties(),email=p.getProperty('FLORA_RESERVAS_DESTINO')||p.getProperty('FLORA_RESERVAS_AVISO');if(email)MailApp.sendEmail(email,'Flora · '+asunto,body);}catch(e){console.error('Aviso no enviado');}}
 function FLORA_reservasSincronizar(){
  FLORA_productosPrivadosLibro_();var id=PropertiesService.getScriptProperties().getProperty('FLORA_RESERVAS_FORM');if(!id)throw new Error('Configurá primero el formulario');
  var f=FormApp.openById(id),nuevas=0,existentes=0,errores=0;f.getResponses().forEach(function(r){try{if(FLORA_reservasImportar_(r).nueva)nuevas++;else existentes++;}catch(e){errores++;}});
@@ -121,3 +121,7 @@ function FLORA_reservasImportacionProgramada_(){
 }
 
 function FLORA_reservasConfiguracionTecnica(){FLORA_productosPrivadosLibro_();var p=PropertiesService.getScriptProperties(),id=p.getProperty('FLORA_RESERVAS_FORM');if(!id||Session.getEffectiveUser().getEmail()!==p.getProperty('FLORA_RESERVAS_AVISO'))throw Error('Solo la cuenta administradora del formulario puede consultar esta configuración');FormApp.openById(id);return {formId:id};}
+
+/** El destinatario de los avisos es independiente del propietario del disparador. */
+function FLORA_reservasPanelAdmin(){FLORA_productosPrivadosLibro_();var p=PropertiesService.getScriptProperties(),admin=Session.getEffectiveUser().getEmail()===p.getProperty('FLORA_RESERVAS_AVISO');return {administrador:admin,correo:admin?(p.getProperty('FLORA_RESERVAS_DESTINO')||p.getProperty('FLORA_RESERVAS_AVISO')):''};}
+function FLORA_reservasGuardarCorreo(correo){if(!FLORA_reservasPanelAdmin().administrador)throw Error('Solo el administrador puede configurar avisos');correo=String(correo||'').trim();if(correo.length>150||!/^\S+@\S+\.\S+$/.test(correo)||/[,;\r\n]/.test(correo))throw Error('Ingresá un correo válido');PropertiesService.getScriptProperties().setProperty('FLORA_RESERVAS_DESTINO',correo);return {ok:true};}
