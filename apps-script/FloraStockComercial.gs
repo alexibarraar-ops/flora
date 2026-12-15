@@ -33,7 +33,7 @@ function FLORA_stockRegistrar(m){
  if(['INICIAL','INGRESO','AJUSTE'].indexOf(tipo)<0||!Number.isSafeInteger(q)||q<0||q>1000000||(tipo==='INGRESO'&&q===0)||(tipo==='AJUSTE'&&!nota))throw Error('Revisá cantidad y motivo.');
  var l=LockService.getScriptLock();if(!l.tryLock(15000))throw Error('Sistema ocupado.');
  try{var p=FLORA_comercialFilas_(FLORA_comercialHoja_(),9).find(function(r){return String(r[0])===id;});if(!p||p[2]==='SERVICIO')throw Error('Artículo sin stock físico');var h=FLORA_stockHoja_(true),mov=FLORA_comercialFilas_(h,8),st=FLORA_stockCalcular_(mov,FLORA_comercialFilas_(FLORA_ventasHoja_(),15)),s=st.saldos[id],prev=mov.find(function(r){return String(r[0])===m.requestId;});
- if(prev){if(String(prev[2])!==id||String(prev[3])!==tipo||String(prev[6])!==nota||(tipo!=='AJUSTE'&&Number(prev[4])!==q))throw Error('Solicitud ya usada');return {ok:true,duplicado:true};}
+ if(prev){if(String(prev[2])!==id||String(prev[3])!==tipo||String(prev[6])!==nota||(Number(prev[4])!==(tipo==='AJUSTE'?q-Number(m.stockAnterior):q)))throw Error('Solicitud ya usada');return {ok:true,duplicado:true};}
  if(tipo==='INICIAL'&&s)throw Error('Ya existe un inventario inicial');if(tipo!=='INICIAL'&&!s)throw Error('Primero registrá el stock inicial');if(s&&tipo==='AJUSTE'&&Number(m.stockAnterior)!==s.saldo)throw Error('El stock cambió. Actualizá antes de ajustar.');
  h.appendRow([m.requestId,new Date(),id,tipo,tipo==='AJUSTE'?q-s.saldo:q,tipo==='INICIAL'?(st.vendidos[id]||0):0,nota,Session.getActiveUser().getEmail()]);SpreadsheetApp.flush();return {ok:true};
  }finally{l.releaseLock();}
