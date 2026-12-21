@@ -37,3 +37,32 @@ test('un servicio no puede recibir stock y un ajuste requiere stock inicial',()=
 test('las ventas superiores al stock disponible continúan bloqueadas',()=>{
  const e=entorno();e.guardar();assert.doesNotThrow(()=>e.ctx.FLORA_stockValidarVenta_([{id:'FL-001',nombre:'Jojoba',cantidad:3}],e.ventas));assert.throws(()=>e.ctx.FLORA_stockValidarVenta_([{id:'FL-001',nombre:'Jojoba',cantidad:4}],e.ventas),/Stock insuficiente/);
 });
+
+test('el catálogo renderiza stock inicial aunque Apps Script omita la propiedad nula',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../apps-script/FloraComercial.html'),'utf8');
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace("<?= modoComercial ?>","stock");
+ const elements=new Map();
+ const make=()=>({children:[],value:'',checked:false,hidden:false,disabled:false,append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},reset(){},focus(){},scrollIntoView(){}});
+ const get=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id)};
+ const productos=[
+  {id:'1',nombre:'A',tipo:'ELABORADO',activo:true,variante:'',precio:100},
+  {id:'2',nombre:'B',tipo:'ELABORADO',activo:true,variante:'',precio:100,stock:null},
+  {id:'3',nombre:'C',tipo:'ELABORADO',activo:true,variante:'',precio:100,stock:0},
+  {id:'4',nombre:'D',tipo:'ELABORADO',activo:true,variante:'',precio:100,stock:5},
+  {id:'5',nombre:'E',tipo:'ELABORADO',activo:false,variante:'',precio:100}
+ ];
+ const run={withSuccessHandler(fn){this.success=fn;return this},withFailureHandler(){return this},FLORA_comercialDatos(){this.success({productos,movimientos:[]})}};
+ const context=vm.createContext({document:{getElementById:get,createElement:make,querySelectorAll:()=>[]},google:{script:{run}}});
+ vm.runInContext(script,context);
+ assert.equal(get('resumen').textContent,'4 artículos · 2 sin stock inicial');
+ const rows=get('lista').children;
+ assert.equal(rows[0].children[0].children[2].textContent,'Sin stock inicial');
+ assert.equal(rows[0].children[1].textContent,'Cargar stock inicial');
+ assert.equal(rows[1].children[1].textContent,'Cargar stock inicial');
+ assert.equal(rows[2].children[0].children[2].textContent,'0 unidades');
+ assert.equal(rows[3].children[0].children[2].textContent,'5 unidades');
+ rows[0].children[1].onclick();
+ assert.equal(get('mov').children[0].value,'INICIAL');
+ rows[2].children[1].onclick();
+ assert.equal(get('mov').children[0].value,'INGRESO');
+});
